@@ -130,9 +130,9 @@ const api = {
   getKpis(q) { logCall('GET', '/api/kpis' + q); }
 };
 function aggregate(recs) {
-  const a = { n: recs.length, h: 0, s: 0, w: 0, rev: 0, tc: 0, gp: 0, hrs: 0, gmSum: 0, wrSum: 0 };
-  recs.forEach(r => { a.h += r.h; a.s += r.s; a.w += r.w; a.rev += r.rev; a.tc += r.tc; a.gp += r.gp; a.hrs += r.hrs; a.gmSum += r.rev ? r.gp / r.rev * 100 : 0; a.wrSum += r.h ? r.w / r.h * 100 : 0; });
-  a.avgGm = a.n ? a.gmSum / a.n : 0; a.avgWr = a.n ? a.wrSum / a.n : 0;
+  const a = { n: recs.length, h: 0, s: 0, w: 0, rev: 0, tc: 0, gp: 0, hrs: 0, gmSum: 0, wrSum: 0, ckSum: 0, lpSum: 0 };
+  recs.forEach(r => { a.h += r.h; a.s += r.s; a.w += r.w; a.rev += r.rev; a.tc += r.tc; a.gp += r.gp; a.hrs += r.hrs; a.gmSum += r.rev ? r.gp / r.rev * 100 : 0; a.wrSum += r.h ? r.w / r.h * 100 : 0; a.ckSum += r.s ? r.tc / r.s : 0; a.lpSum += r.hrs ? r.s / r.hrs : 0; });
+  a.avgGm = a.n ? a.gmSum / a.n : 0; a.avgWr = a.n ? a.wrSum / a.n : 0; a.avgCk = a.n ? a.ckSum / a.n : 0; a.avgLp = a.n ? a.lpSum / a.n : 0;
   a.margin = a.rev ? a.gp / a.rev * 100 : 0; a.costKg = a.s ? a.tc / a.s : 0; a.wasteRate = a.h ? a.w / a.h * 100 : 0; a.lp = a.hrs ? a.s / a.hrs : 0;
   return a;
 }
@@ -177,7 +177,7 @@ ${[0, 1, 2].map(r => { const y = 40 + r * 70; return `<rect x="45" y="${y}" widt
 views.login = function () {
   const a = aggregate(allRecords()), totalAvail = CROPS.reduce((x, _, i) => x + available(i), 0), open = S.orders.filter(o => o.status !== 'Delivered').length;
   const steps = [['harvest', '#e3f2e9', 'Staff', 'Record harvest', `${S.harvests.length} new harvest(s)`], ['stock', '#fdf3e1', 'System', 'Stock available', `${kg(totalAvail)} to sell`],
-    ['box', '#e5eef8', 'Customer', 'Order from stock', `${open} open order(s)`], ['van', '#f3e8f5', 'Staff', 'Fulfil, stock goes down', `${S.records.length} sale(s) recorded`], ['dashboard', '#e3f2e9', 'Management', 'Dashboard updates', `Margin ${pct(a.margin)}`]];
+    ['box', '#e5eef8', 'Customer', 'Order from stock', `${open} open order(s)`], ['van', '#f3e8f5', 'Staff', 'Fulfil, stock goes down', `${S.records.length} sale(s) recorded`], ['dashboard', '#e3f2e9', 'Management', 'Dashboard updates', `Margin ${a.avgGm.toFixed(2)}%`]];
   $('#app').innerHTML = `<section class="hero2"><div><span class="pill" style="background:rgba(255,255,255,.18);color:#fff">Team 9 · App prototype</span><h1>Farm Profit Hub</h1>
     <p>One system for the urban vertical farm. Staff record each harvest, customers order only what is in stock, and management sees the true profit of every crop and sales channel.</p>
     <div class="flex" style="margin-top:16px"><button class="btn" id="startTour" style="background:#fff;color:#0f4f31">▶ Start guided tour</button><a class="btn ghost" href="#/tutorial">Read the tutorial</a></div></div><img class="heroimg" src="${ART['hero-farm']}" alt="Vertical farm rack with LED grow lights"></section>
@@ -188,7 +188,7 @@ views.login = function () {
       <div class="acc">${ACCOUNTS.staff.map(c => `<button class="btn warn" data-login="staff" data-acc="${c.id}">Continue as ${esc(c.name)} (Staff)</button>`).join('')}<a class="btn ghost" href="#/signup?staff">+ Create staff profile</a></div></div>
     <div class="role c">${scene('box', 'rimg')}<h3>Customer Portal</h3><ul><li>Create your own restaurant or household profile</li><li>Order from what is in stock, within min and max limits</li><li>Subscribe: weekly boxes for homes, standing orders for restaurants</li><li>Track each order</li></ul>
       <div class="acc">${ACCOUNTS.customer.map(c => `<button class="btn blue" data-login="customer" data-acc="${c.id}">Continue as ${esc(c.name)}</button>`).join('')}<a class="btn ghost" href="#/signup">+ Create a new customer profile</a></div></div>
-    <div class="role">${scene('dashboard', 'rimg')}<h3>Management Dashboard</h3><ul><li>Revenue, cost, profit, margin and waste</li><li>Profit margin, cost per kg, waste and labor productivity</li><li>Charts by crop, channel and month</li><li>Stock levels and pricing tool</li></ul>
+    <div class="role">${scene('dashboard', 'rimg')}<h3>Management Dashboard</h3><ul><li>Revenue, cost, profit, margin and waste</li><li>Profit margin, cost per kg, waste and labor productivity</li><li>Before vs After comparison (Dataset 1 vs Dataset 2)</li><li>Charts by crop, channel and month</li><li>Stock levels and pricing tool</li></ul>
       <div class="acc"><button class="btn" data-login="manager" data-acc="mgr">Continue as Farm Owner</button></div></div></div>
   <p class="note" style="margin-top:14px">Login is simulated so every interface opens without credentials. The final build would check roles with JWT authorization, as in our Enterprise Architecture.</p>`;
   $$('[data-login]').forEach(b => b.onclick = () => { login(b.dataset.login, b.dataset.acc); location.hash = '#/' + b.dataset.login; });
@@ -263,7 +263,7 @@ views.staff = function (tab) {
       <div class="flex"><button class="btn" id="saveHv">Add to stock</button><button class="btn ghost" id="fillTyp">Fill typical values</button></div>
       <p class="note">The <b>sale</b> part is recorded automatically when you fulfil an order in "Orders to Fulfil": stock goes down and revenue, packaging and delivery are added.</p></div>
     <div class="card"><div class="flex"><img id="hvImg" class="hvimg" src="${IMGS[0]}" alt=""><h3>Live production check</h3></div><div class="preview" id="prev"></div><div id="walert" style="margin-top:10px"></div>
-      <p class="formula">Sellable = harvest - waste. Electricity = kWh x $${RATE_KWH}. Labor = hours x $${RATE_LABOR.toFixed(2)}. Water and facility = $${OTHER_PER_KG} per harvested kg. Labor productivity (KPI 4) = sellable kg / labor hours.</p></div></div>
+      <p class="formula">Sellable = harvest - waste. Electricity = kWh x $${RATE_KWH}. Labor = hours x $${RATE_LABOR.toFixed(2)}. Water and facility = $${OTHER_PER_KG} per harvested kg. Labor productivity = sellable kg / labor hours.</p></div></div>
     <div class="card tw" style="margin-top:6px"><h3>Recent sales (from fulfilled orders)</h3>${salesTable(S.records.slice(-6).reverse())}</div>`;
     const ids = ['h', 'w', 'kwh', 'hrs', 'seed', 'nut'];
     const read = () => { const o = { crop: +$('#f_crop').value, date: $('#f_date').value || today() }; ids.forEach(k => o[k] = parseFloat($('#f_' + k).value)); return o; };
@@ -275,8 +275,8 @@ views.staff = function (tab) {
       $('#ferr').classList.toggle('hidden', !errs.length); $('#ferr').innerHTML = errs.join('<br>');
       if (errs.length) { $('#prev').innerHTML = '<p class="note">Fix the highlighted fields to see the calculation.</p>'; $('#walert').innerHTML = ''; return null; }
       const c = calcHarvest(o), after = r2(onHand(o.crop) + c.s); $('#hvImg').src = IMGS[o.crop];
-      $('#prev').innerHTML = [['Sellable weight added to stock', `<span class="big" style="color:var(--g)">+${kg(c.s)}</span>`], ['Waste rate (KPI 3)', pct(c.wr)], ['Electricity cost', money(c.elec)], ['Labor cost', money(c.lab)], ['Seed + nutrients', money(o.seed + o.nut)], ['Water and facility', money(c.other)],
-        ['Production cost', '<b>' + money(c.prod) + '</b>'], ['Production cost per sellable kg (KPI 2)', money(c.costKg)], ['Labor productivity (KPI 4)', c.lp.toFixed(1) + ' kg / hour'], [`${CROPS[o.crop]} stock after saving`, `<span class="big">${kg(after)}</span>`]]
+      $('#prev').innerHTML = [['Sellable weight added to stock', `<span class="big" style="color:var(--g)">+${kg(c.s)}</span>`], ['Waste rate', pct(c.wr)], ['Electricity cost', money(c.elec)], ['Labor cost', money(c.lab)], ['Seed + nutrients', money(o.seed + o.nut)], ['Water and facility', money(c.other)],
+        ['Production cost', '<b>' + money(c.prod) + '</b>'], ['Production cost per sellable kg', money(c.costKg)], ['Labor productivity', c.lp.toFixed(1) + ' kg / hour'], [`${CROPS[o.crop]} stock after saving`, `<span class="big">${kg(after)}</span>`]]
         .map(([l, v]) => `<div class="row"><span>${l}</span><span>${v}</span></div>`).join('');
       $('#walert').innerHTML = c.wr > WASTE_ALERT ? `<div class="alert w">⚠ Waste ${pct(c.wr)} is above the ${WASTE_ALERT}% limit. Check the Harvest Planner before the next ${CROPS[o.crop]} harvest.</div>` : `<div class="alert g">✔ Waste ${pct(c.wr)} is within the ${WASTE_ALERT}% limit.</div>`;
       return o;
@@ -423,10 +423,18 @@ views.manager = function (tab) {
   tab = tab || 'dash';
   const months = [...new Set(allRecords().map(r => r.date.slice(0, 7)))].sort();
   $('#app').innerHTML = `<div class="banner"><div><h1>Management Dashboard</h1><p class="lead">Profitability and operations, calculated from every record in the central farm database (Dataset 1 history plus every sale made in the app).</p></div>${scene('dashboard', 'bimg')}</div>
-    <div class="tabs"><button class="${tab === 'dash' ? 'on' : ''}" data-tab="dash">\u{1F4CA} Dashboard</button><button class="${tab === 'pricing' ? 'on' : ''}" data-tab="pricing">\u{1F4B2} Pricing tool</button></div><div id="pane"></div>`;
+    <div class="tabs"><button class="${tab === 'dash' ? 'on' : ''}" data-tab="dash">\u{1F4CA} Dashboard</button><button class="${tab === 'pricing' ? 'on' : ''}" data-tab="pricing">\u{1F4B2} Pricing tool</button><button class="${tab === 'compare' ? 'on' : ''}" data-tab="compare">\u{1F4C8} Before vs After</button></div><div id="pane"></div>`;
   $$('[data-tab]').forEach(b => b.onclick = () => { location.hash = '#/manager/' + b.dataset.tab; });
   const pane = $('#pane');
   if (tab === 'pricing') return pricingView(pane);
+  if (tab === 'compare') {
+    pane.innerHTML = `<div class="card"><div class="flex"><div><h3 style="margin:0">Before vs After: Dataset 1 (current state) vs Dataset 2 (simulated with the Farm Profit Hub)</h3>
+      <p class="note" style="margin:4px 0 0">Dataset 1: 1,200 records, Jan–Aug 2026. Dataset 2: 1,200 simulated records, Sep 2026–Apr 2027. Only two research-based inputs change: waste −14.8% (order-based harvest planning) and labor hours −10% (digital record keeping). Prices are unchanged. The "after" values are projections, not measured results.</p></div>
+      <a class="btn sm right" href="comparison/index.html" target="_blank" rel="noopener">Open full screen</a></div></div>
+      <iframe id="cmpFrame" src="comparison/index.html" title="Before vs After comparison dashboard" style="width:100%;height:2500px;border:0;border-radius:14px;background:#fff;margin-top:10px" loading="lazy"></iframe>`;
+    const f = $('#cmpFrame'); f.onload = () => { try { const h = f.contentDocument.documentElement.scrollHeight; if (h > 400) f.style.height = (h + 20) + 'px'; } catch (e) { /* cross-origin preview: keep fixed height */ } };
+    return;
+  }
   pane.innerHTML = `<div class="card flex" style="padding:12px 16px">
       <label class="note">Crop <select id="mcrop"><option value="-1">All crops</option>${CROPS.map((c, i) => `<option value="${i}" ${mf.crop === i ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
       <label class="note">Sales channel <select id="mch"><option value="-1">All channels</option>${CH.map((c, i) => `<option value="${i}" ${mf.ch === i ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
@@ -441,8 +449,8 @@ views.manager = function (tab) {
   const a = aggregate(recs), ci = CROPS.map((_, i) => i).filter(i => recs.some(r => r.crop === i)), by = ci.map(i => aggregate(recs.filter(r => r.crop === i)));
   const card = (l, v, s, big) => `<div class="kpi ${big ? 'big' : ''}"><div class="${big ? 'kh' : 'l'}">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
   const openO = S.orders.filter(o => o.status !== 'Delivered');
-  D.innerHTML = `<div class="sec">Overview</div><div class="kpis">${card('Total revenue', moneyK(a.rev), a.n.toLocaleString() + ' sale records')}${card('Total cost', moneyK(a.tc), 'all production and sales costs')}${card('Gross profit', moneyK(a.gp), 'revenue - total cost')}${card('Avg gross margin', pct(a.avgGm), 'average of records')}${card('Avg waste rate', pct(a.avgWr), Math.round(a.w).toLocaleString() + ' kg wasted')}${card('Sellable weight', Math.round(a.s).toLocaleString() + ' kg', Math.round(a.h).toLocaleString() + ' kg harvested')}</div>
-    <div class="sec">Project KPIs</div><div class="kpis k4">${card('Profit Margin', pct(a.margin), 'gross profit / revenue · target ' + S.target + '%', 1)}${card('Production Cost per kg', money(a.costKg), 'total cost / sellable kg', 1)}${card('Waste / Spoilage Rate', pct(a.wasteRate), 'waste kg / harvest kg', 1)}${card('Labor Productivity', a.lp.toFixed(2) + ' kg/hr', 'sellable kg / labor hours', 1)}</div>
+  D.innerHTML = `<div class="sec">Overview</div><div class="kpis">${card('Total revenue', moneyK(a.rev), a.n.toLocaleString() + ' sale records')}${card('Total cost', moneyK(a.tc), 'all production and sales costs')}${card('Gross profit', moneyK(a.gp), 'revenue - total cost')}${card('Waste', Math.round(a.w).toLocaleString() + ' kg', 'unsellable produce')}${card('Labor hours', Math.round(a.hrs).toLocaleString() + ' h', 'staff time recorded')}${card('Sellable weight', Math.round(a.s).toLocaleString() + ' kg', Math.round(a.h).toLocaleString() + ' kg harvested')}</div>
+    <div class="sec">Project KPIs</div><div class="kpis k4">${card('Profit Margin', a.avgGm.toFixed(2) + '%', 'gross profit / revenue · target ' + S.target + '%', 1)}${card('Production Cost per kg', money(a.avgCk), 'total cost / sellable kg', 1)}${card('Waste / Spoilage Rate', a.avgWr.toFixed(2) + '%', 'waste kg / harvest kg', 1)}${card('Labor Productivity', a.avgLp.toFixed(2) + ' kg/hr', 'sellable kg / labor hours', 1)}</div>
     <div class="sec">Crop performance</div><div class="grid g2">
       <div class="card"><h3>Gross Profit by Crop</h3><div class="vars">Crop_Name, Gross_Profit</div><div class="cbox"><canvas id="v1"></canvas></div></div>
       <div class="card"><h3>Average Gross Margin by Crop</h3><div class="vars">Crop_Name, Gross_Margin_pct</div><div class="cbox"><canvas id="v3"></canvas></div></div>
@@ -457,13 +465,13 @@ views.manager = function (tab) {
   const hb = (id, vals, fmt, color, tick) => { const o = ci.map((c, k) => [CROPS[c], vals[k]]).sort((x, y) => y[1] - x[1]); const mx = Math.max(...o.map(x => x[1]));
     chart(id, { type: 'bar', data: { labels: o.map(x => x[0]), datasets: [{ data: o.map(x => x[1]), backgroundColor: color, barPercentage: .7 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, layout: { padding: { right: 70 } }, plugins: { legend: { display: false }, vlabels: { fmt }, tooltip: { callbacks: { label: c => fmt(c.raw) } } }, scales: { x: { beginAtZero: true, suggestedMax: mx * 1.05, grid: { color: '#e7eee9' }, ticks: { maxTicksLimit: 6, callback: tick || fmt } }, y: { grid: { display: false } } } } }); };
   const usd = v => '$' + v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  hb('v1', by.map(x => r2(x.gp)), usd, '#16803f', v => moneyK(v)); hb('v2', by.map(x => r2(x.avgWr)), v => v.toFixed(2) + '%', '#76a987'); hb('v3', by.map(x => r2(x.avgGm)), v => v.toFixed(2) + '%', '#3b8f5b'); hb('v4', by.map(x => r2(x.costKg)), v => '$' + v.toFixed(2), '#2f6f4f');
+  hb('v1', by.map(x => r2(x.gp)), usd, '#16803f', v => moneyK(v)); hb('v2', by.map(x => r2(x.avgWr)), v => v.toFixed(2) + '%', '#76a987'); hb('v3', by.map(x => r2(x.avgGm)), v => v.toFixed(2) + '%', '#3b8f5b'); hb('v4', by.map(x => r2(x.avgCk)), v => '$' + v.toFixed(2), '#2f6f4f');
   const allM = [...new Set(recs.map(r => r.date.slice(0, 7)))].sort(), mons = allM.filter(m => recs.filter(r => r.date.startsWith(m)).length >= 20), short = allM.filter(m => !mons.includes(m));
   $('#monNote').textContent = short.length ? `Months with fewer than 20 records are left out of the line (${short.join(', ')}: new app sales, included in the KPIs above).` : '';
   chart('v5', { type: 'line', data: { labels: mons, datasets: [{ label: 'Total Revenue', data: mons.map(m => r2(aggregate(recs.filter(r => r.date.startsWith(m))).rev)), borderColor: '#1f77b4', backgroundColor: '#1f77b4', borderWidth: 3 }, { label: 'Gross Profit', data: mons.map(m => r2(aggregate(recs.filter(r => r.date.startsWith(m))).gp)), borderColor: '#ff7f0e', backgroundColor: '#ff7f0e', borderWidth: 3 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { callback: v => moneyK(v) } } } } });
   const chi = [0, 1].filter(i => recs.some(r => r.ch === i)), bc = chi.map(i => aggregate(recs.filter(r => r.ch === i)));
   chart('v6', { type: 'bar', data: { labels: chi.map(i => CH[i]), datasets: [{ label: 'Total Revenue', data: bc.map(x => r2(x.rev)), backgroundColor: '#1f77b4' }, { label: 'Gross Profit', data: bc.map(x => r2(x.gp)), backgroundColor: '#ff7f0e' }] }, options: { responsive: true, maintainAspectRatio: false, layout: { padding: { top: 18 } }, plugins: { vlabels: { fmt: v => moneyK(v) } }, scales: { y: { ticks: { callback: v => moneyK(v) } } } } });
-  hb('v7', by.map(x => r2(x.lp)), v => v.toFixed(1) + ' kg/hr', '#5b9a6b');
+  hb('v7', by.map(x => r2(x.avgLp)), v => v.toFixed(1) + ' kg/hr', '#5b9a6b');
   const ic = mf.crop < 0 ? CROPS.map((_, i) => i) : [mf.crop];
   chart('v8', { type: 'bar', data: { labels: ic.map(i => CROPS[i]), datasets: [{ label: 'Reserved', data: ic.map(i => r2(Math.min(reserved(i), onHand(i)))), backgroundColor: '#d99a2b', borderRadius: 3 }, { label: 'Free to sell', data: ic.map(i => available(i)), backgroundColor: '#1f7a4d', borderRadius: 3 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true, title: { display: true, text: 'kg on hand' } } } } });
 };
@@ -535,7 +543,7 @@ views.tutorial = function () {
   <div class="flex" style="margin-bottom:16px"><button class="btn" id="tStart">▶ Start guided tour</button><a class="btn ghost" href="#/login">Go to sign-in</a></div>
   <ol class="steps">
     <li><b>Sign in without a password.</b> Choose Staff, Customer or Management.</li>
-    <li><b>Staff record a harvest.</b> Harvest kg, waste, electricity, labor hours, seed and nutrients. The app works out sellable kg, production cost per kg (KPI 2), waste rate (KPI 3) and labor productivity (KPI 4), and adds the sellable kg to stock. <a href="#/staff/record">Open</a></li>
+    <li><b>Staff record a harvest.</b> Harvest kg, waste, electricity, labor hours, seed and nutrients. The app works out sellable kg, production cost per kg, waste rate and labor productivity, and adds the sellable kg to stock. <a href="#/staff/record">Open</a></li>
     <li><b>Customers order from stock.</b> Each crop card shows how much is available. Restaurants order 2 to 25 kg per crop, households 0.5 to 3 kg, and never more than is available. Ordered kg are reserved. <a href="#/customer/shop">Open</a></li>
     <li><b>Households build a subscription box.</b> Pick a size (2, 3.5 or 5 kg) and 2 to 4 crops. Crops without enough stock cannot be picked. <a href="#/customer/box">Open</a></li>
     <li><b>Harvest planner.</b> Shows demand against stock on hand and how much to harvest next, so the farm stops over-harvesting. <a href="#/staff/plan">Open</a></li>
@@ -545,9 +553,9 @@ views.tutorial = function () {
   </ol>
   <div class="card" style="margin-top:16px"><h3>Problem, feature and KPI</h3><table><tr><th>Problem</th><th>Feature</th><th>KPI</th></tr>
     <tr><td>Prices set by guesswork</td><td>Pricing tool</td><td>Profit margin by crop and channel</td></tr>
-    <tr><td>Costs not known per crop</td><td>Harvest form with cost rules</td><td>KPI 2 Production cost per kg</td></tr>
-    <tr><td>Over-harvesting and spoilage</td><td>Stock, order-based planning, waste check</td><td>KPI 3 Waste / spoilage rate</td></tr>
-    <tr><td>Staff time not tracked</td><td>Labor hours per harvest</td><td>KPI 4 Labor productivity</td></tr></table></div>`;
+    <tr><td>Costs not known per crop</td><td>Harvest form with cost rules</td><td>Production cost per kg</td></tr>
+    <tr><td>Over-harvesting and spoilage</td><td>Stock, order-based planning, waste check</td><td>Waste / spoilage rate</td></tr>
+    <tr><td>Staff time not tracked</td><td>Labor hours per harvest</td><td>Labor productivity</td></tr></table></div>`;
   $('#tStart').onclick = startTour;
 };
 

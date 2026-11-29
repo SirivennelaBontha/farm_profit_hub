@@ -1,21 +1,16 @@
-# Farm Profit Hub - Team 9 App Prototype
+# Farm Profit Hub (v3) - Team 9 App Prototype
 
-Click-through prototype of the Team 9 Vertical Farming solution ("Where Did the Profit Go?").
-Saint Louis University, Master's Research Project 02, Fall 2026.
-
+Vertical Farming: "Where Did the Profit Go?" · Saint Louis University, Fall 2026
 Team: Sirivennela Bontha, Madhu Sri Nagabhyru, Raviteja Mallela, Nandini Sridhar Bodigum
 
-## What it shows
-- Sign-in page with three roles. No password is needed.
-- Customer Portal: restaurant orders, household subscription boxes, order tracking
-- Staff Portal: order queue, harvest and sale form with live profit check and waste alert, harvest planner, entries
-- Management Dashboard: KPIs, margin alerts, cost per kg by crop, crop x channel ranking, pricing tool
-- Data Flow page: live API log and database tables (matches the Enterprise Architecture)
-- Tutorial page plus an 8-step guided tour
+Flow: Staff record harvest -> stock becomes available -> customers order only from available stock (within min/max limits)
+-> staff fulfil the order -> stock goes down and a sale record is created -> Management Dashboard updates the KPIs.
 
-Dataset 1 (1,200 records, Jan-Aug 2026) is preloaded as historical data. New entries are saved in the browser.
-"Reset demo" restores the starting data.
+- Sign-in page with three roles, no password
+- Create a profile: new restaurants, households and staff can sign up (saved in the farm database)
+- Staff Portal: Record Harvest & Sale, Harvest Planner, Orders to Fulfil, My Entries
+- Customer Portal: restaurant shop (2-25 kg per crop), household subscription box (2-5 kg, 2-4 crops) and extra items (0.5-3 kg), restaurant standing orders (recurring), add more than one subscription, order tracking
+- Management Dashboard: overview, profit margin, production cost per kg, waste rate and labor productivity cards, charts by crop, channel and month, live stock, pricing tool, and a Before vs After tab (comparison dashboard, in the comparison/ folder)
+- Data Flow page and guided tour
 
-## Files
-index.html, styles.css, app.js, seed.js (Dataset 1), assets/chart.umd.js (Chart.js 4.4.1).
-Static site: no build step and no server needed. Works on GitHub Pages.
+Static site (index.html, styles.css, app.js, seed.js, assets/chart.umd.js). No build step. Works on GitHub Pages.
